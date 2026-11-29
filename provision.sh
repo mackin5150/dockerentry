@@ -104,8 +104,8 @@ clone_if_missing "https://github.com/slahiri/ComfyUI-Workflow-Models-Downloader.
 clone_if_missing "https://codeberg.org/Gourieff/comfyui-reactor-node.git" "comfyui-reactor-node"
 clone_if_missing "https://github.com/BenjaMITM/Enhanced-Civicomfy.git" "Enhanced-Civicomfy"
 clone_if_missing "https://github.com/huchukato/ComfyUI-QwenVL-Mod.git" "ComfyUI-QwenVL-Mod"
-clone_if_missing "https://github.com/mackin5150/OcclusionMask.git" "OcclusionMask"
-
+#clone_if_missing "https://github.com/mackin5150/OcclusionMask.git" "OcclusionMask"
+clone_if_missing "https://github.com/ialhabbal/ComfyUI-ialhabbal" "Comfyui-Ialhabbal"
 # New: discover compatible ONNX image-processing models in models/onnx/.
 clone_if_missing "https://github.com/theRealAi/ComfyUI-ONNX.git" "ComfyUI-ONNX"
 
