@@ -311,6 +311,90 @@ PY
 fi
 
 # --------------------------------------------------
+# ComfyUI compatibility links for the downloaded Rope archive
+# --------------------------------------------------
+# Keep existing real files and valid links to other sources intact.
+# Repair stale symlinks and skip unmatched globs / empty downloads.
+link_comfy_model() {
+    local src="$1" directory="$2" dest
+    [ -f "$src" ] && [ -s "$src" ] || return 0
+    mkdir -p "$directory"
+    dest="$directory/${src##*/}"
+    if [ -L "$dest" ] && [ ! -e "$dest" ]; then
+        rm -- "$dest"
+    fi
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+        if [ ! "$src" -ef "$dest" ]; then
+            echo "[KEEP] Existing different model: $dest"
+        fi
+        return 0
+    fi
+    ln -sr -- "$src" "$dest"
+    echo "[LINK] $dest"
+}
+
+# Also runs when ROPE_DOWNLOAD=0 so a persistent archive can be reused.
+ROPE_ARCHIVE="$COMFY/models/rope_allfiles"
+mkdir -p "$COMFY/models/"{upscale_models,facerestore_models,simswap,insightface,liveportrait_onnx}
+for model in "$ROPE_ARCHIVE/"*ESRGAN* "$ROPE_ARCHIVE/"*Ultra* "$ROPE_ARCHIVE/"*BSRGAN*; do
+    link_comfy_model "$model" "$COMFY/models/upscale_models"
+done
+for model in "$ROPE_ARCHIVE/"GFPGAN* "$ROPE_ARCHIVE/"GPEN* "$ROPE_ARCHIVE/"codeformer* \
+             "$ROPE_ARCHIVE/"RestoreFormer* "$ROPE_ARCHIVE/"VQFR*; do
+    link_comfy_model "$model" "$COMFY/models/facerestore_models"
+done
+for model in "$ROPE_ARCHIVE/"simswap*; do
+    link_comfy_model "$model" "$COMFY/models/simswap"
+done
+for model in "$ROPE_ARCHIVE/"inswapper*; do
+    link_comfy_model "$model" "$COMFY/models/insightface"
+done
+for model in "$ROPE_ARCHIVE/liveportrait_onnx/"*; do
+    link_comfy_model "$model" "$COMFY/models/liveportrait_onnx"
+done
+
+# --------------------------------------------------
+# Ultralytics YOLO26: all five detection and segmentation sizes.
+# Store each weight once, with relative links for ComfyUI detector nodes.
+# Set YOLO26_DOWNLOAD=0 to skip downloads and reuse existing weights.
+# --------------------------------------------------
+YOLO_DIR="$COMFY/models/ultralytics"
+YOLO26_RELEASE="https://github.com/ultralytics/assets/releases/download/v8.4.0"
+mkdir -p "$YOLO_DIR/"{bbox,segm}
+
+download_yolo26() {
+    local name="$1" dest="$YOLO_DIR/$1" partial="$YOLO_DIR/$1.part"
+    if [ -s "$dest" ]; then
+        echo "[SKIP] Already present: $dest"
+        return 0
+    fi
+    echo "Downloading $name"
+    # A partial transfer must never appear as a complete model.
+    if curl --fail --location --retry 5 --retry-delay 5 \
+        --connect-timeout 30 --output "$partial" "$YOLO26_RELEASE/$name" && [ -s "$partial" ]; then
+        mv -- "$partial" "$dest"
+    else
+        rm -f -- "$partial"
+        echo "[ERROR] Could not download $name" >&2
+        return 1
+    fi
+}
+
+for size in n s m l x; do
+    for suffix in "" "-seg"; do
+        model="yolo26${size}${suffix}.pt"
+        if [ "${YOLO26_DOWNLOAD:-1}" = "1" ]; then
+            download_yolo26 "$model"
+        fi
+        if [ "$suffix" = "-seg" ]; then
+            link_comfy_model "$YOLO_DIR/$model" "$YOLO_DIR/segm"
+        else
+            link_comfy_model "$YOLO_DIR/$model" "$YOLO_DIR/bbox"
+        fi
+    done
+done
+
+# --------------------------------------------------
 # Previous Hugging Face downloads (authenticated, optional LEGACY_MODELS=0)
 # --------------------------------------------------
 download_model() {
